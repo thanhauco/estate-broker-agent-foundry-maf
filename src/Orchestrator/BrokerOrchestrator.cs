@@ -2,7 +2,7 @@ using Contracts;
 
 namespace Orchestrator;
 
-public sealed class BrokerOrchestrator
+public sealed class BrokerOrchestrator : IBrokerOrchestrator
 {
     private readonly IReadOnlyList<IAgent> _agents;
     private readonly OrchestratorLogger _logger;

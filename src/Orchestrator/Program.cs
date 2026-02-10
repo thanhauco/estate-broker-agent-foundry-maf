@@ -26,12 +26,23 @@ var request = new BrokerRequest(
 		: options.MustHaves
 );
 
-var orchestrator = new BrokerOrchestrator(new IAgent[]
+var logger = new OrchestratorLogger(options.Verbose, options.DebugLogs ? LogStyle.Debug : LogStyle.User);
+IBrokerOrchestrator orchestrator;
+
+var foundry = FoundryAgentsOptions.LoadFromEnvironment();
+if (foundry.IsConfigured)
 {
-	new ListingsAgent.ListingsAgent(),
-	new PricingAgent.PricingAgent(),
-	new ComplianceAgent.ComplianceAgent()
-}, new OrchestratorLogger(options.Verbose, options.DebugLogs ? LogStyle.Debug : LogStyle.User));
+	orchestrator = new FoundryBrokerOrchestrator(foundry, logger);
+}
+else
+{
+	orchestrator = new BrokerOrchestrator(new IAgent[]
+	{
+		new ListingsAgent.ListingsAgent(),
+		new PricingAgent.PricingAgent(),
+		new ComplianceAgent.ComplianceAgent()
+	}, logger);
+}
 
 var response = await orchestrator.HandleAsync(request, CancellationToken.None);
 

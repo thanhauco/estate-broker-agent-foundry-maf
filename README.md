@@ -46,7 +46,9 @@ This project is a C# solution that demonstrates a multi-agent orchestration flow
 - If compliance flags exist, elevate them in the final response.
 
 ## Status
-Implementation in progress.
+Working end-to-end locally. Supports both:
+- local stub agents (default)
+- real Azure AI Foundry Persistent Agents (MAF) when configured via environment variables
 
 ## Run
 From the repository root:
@@ -54,6 +56,34 @@ From the repository root:
 ```bash
 dotnet run --project src/Orchestrator/Orchestrator.csproj
 ```
+
+## Use Azure AI Foundry Agents (real MAF)
+
+If the following environment variables are set, the console and HTTP API will call your **Azure AI Foundry Persistent Agents** (instead of the local stub agents):
+
+- `PROJECT_ENDPOINT`
+- `LISTINGS_AGENT_ID`
+- `PRICING_AGENT_ID`
+- `COMPLIANCE_AGENT_ID`
+
+Authentication uses `DefaultAzureCredential` (for local dev this typically means `az login`; for CI/hosted runs use Managed Identity or `AZURE_TENANT_ID`/`AZURE_CLIENT_ID`/`AZURE_CLIENT_SECRET`).
+
+### Provision the 3 agents (Listings/Pricing/Compliance)
+
+This repo includes a provisioning tool that creates the three **Azure AI Foundry Persistent Agents** and prints their IDs:
+
+```bash
+dotnet run --project src/FoundryProvisioner/FoundryProvisioner.csproj
+```
+
+Required environment variables for provisioning:
+- `PROJECT_ENDPOINT`
+- `MODEL_DEPLOYMENT_NAME`
+
+The tool outputs:
+- `LISTINGS_AGENT_ID`
+- `PRICING_AGENT_ID`
+- `COMPLIANCE_AGENT_ID`
 
 ## Run the HTTP API (deployable)
 
@@ -117,6 +147,12 @@ Required GitHub Secrets:
 - `ACR_NAME` (globally-unique registry name, no dots)
 - `CONTAINERAPPS_ENV_NAME`
 - `CONTAINERAPP_NAME`
+
+Optional (enables the deployed API to use real Foundry agents):
+- `FOUNDRY_PROJECT_ENDPOINT`
+- `FOUNDRY_LISTINGS_AGENT_ID`
+- `FOUNDRY_PRICING_AGENT_ID`
+- `FOUNDRY_COMPLIANCE_AGENT_ID`
 
 After deploy, the workflow prints the Container App FQDN. Use it as the base URL.
 

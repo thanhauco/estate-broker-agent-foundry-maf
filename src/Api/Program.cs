@@ -22,11 +22,18 @@ builder.Services.AddSingleton<IAgent[]>(sp =>
 	};
 });
 
-builder.Services.AddSingleton(sp =>
+builder.Services.AddSingleton<IBrokerOrchestrator>(sp =>
 {
-	var agents = sp.GetRequiredService<IAgent[]>();
 	// API logs are typically handled by the host; keep orchestrator logger quiet.
 	var logger = new OrchestratorLogger(verbose: false);
+
+	var foundry = FoundryAgentsOptions.LoadFromEnvironment();
+	if (foundry.IsConfigured)
+	{
+		return new FoundryBrokerOrchestrator(foundry, logger);
+	}
+
+	var agents = sp.GetRequiredService<IAgent[]>();
 	return new BrokerOrchestrator(agents, logger);
 });
 
@@ -34,7 +41,7 @@ var app = builder.Build();
 
 app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
 
-app.MapPost("/broker", async (BrokerRequestInput input, BrokerOrchestrator orchestrator, CancellationToken ct) =>
+app.MapPost("/broker", async (BrokerRequestInput input, IBrokerOrchestrator orchestrator, CancellationToken ct) =>
 {
 	var parsed = QueryParser.Parse(input.Query);
 

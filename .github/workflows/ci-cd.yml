@@ -95,6 +95,29 @@ jobs:
               --query properties.configuration.ingress.fqdn -o tsv
           fi
 
+      - name: Enable managed identity (recommended for Foundry)
+        run: |
+          az extension add --name containerapp --upgrade
+          az containerapp identity assign -n "$APP_NAME" -g "$RG" --system-assigned
+
+      - name: Configure Foundry agent env vars (optional)
+        shell: bash
+        run: |
+          if [ -n "${{ secrets.FOUNDRY_PROJECT_ENDPOINT }}" ] && \
+             [ -n "${{ secrets.FOUNDRY_LISTINGS_AGENT_ID }}" ] && \
+             [ -n "${{ secrets.FOUNDRY_PRICING_AGENT_ID }}" ] && \
+             [ -n "${{ secrets.FOUNDRY_COMPLIANCE_AGENT_ID }}" ]; then
+            az containerapp update \
+              -n "$APP_NAME" -g "$RG" \
+              --set-env-vars \
+                PROJECT_ENDPOINT="${{ secrets.FOUNDRY_PROJECT_ENDPOINT }}" \
+                LISTINGS_AGENT_ID="${{ secrets.FOUNDRY_LISTINGS_AGENT_ID }}" \
+                PRICING_AGENT_ID="${{ secrets.FOUNDRY_PRICING_AGENT_ID }}" \
+                COMPLIANCE_AGENT_ID="${{ secrets.FOUNDRY_COMPLIANCE_AGENT_ID }}"
+          else
+            echo "Foundry agent secrets not set; deploying API in local-stub mode."
+          fi
+
       - name: Smoke test
         shell: bash
         run: |
