@@ -1,0 +1,43 @@
+%%{init: {"theme":"base","themeVariables":{"primaryColor":"#E8F0FF","primaryTextColor":"#0B1F3B","primaryBorderColor":"#2F6FED","lineColor":"#2F6FED","tertiaryColor":"#FFF7E6","fontFamily":"Segoe UI, Inter, Arial"}}}%%
+flowchart TB
+    subgraph OrchestratorService[Orchestrator Service]
+        direction TB
+        O[[BrokerOrchestrator]]:::orch
+        P[Planner / Policy Gate]:::mod
+        M[(State / Memory)]:::store
+        O --> P
+        O <--> M
+    end
+
+    subgraph Agents[Agents]
+        direction TB
+        L[ListingsAgent]:::agent
+        Pr[PricingAgent]:::agent
+        C[ComplianceAgent]:::agent
+    end
+
+    subgraph Contracts[Shared Contracts]
+        direction TB
+        Req[BrokerRequest]:::contract
+        Ctx[AgentContext]:::contract
+        AReq[AgentRequest]:::contract
+        ARes[AgentResponse]:::contract
+        Res[BrokerResponse]:::contract
+    end
+
+    Req --> O
+    O --> L
+    O --> Pr
+    O --> C
+    L --> ARes
+    Pr --> ARes
+    C --> ARes
+    O --> Res
+    Contracts -. used by .- OrchestratorService
+    Contracts -. used by .- Agents
+
+    classDef orch fill:#E8F0FF,stroke:#2F6FED,stroke-width:3px,color:#0B1F3B;
+    classDef agent fill:#FFF7E6,stroke:#FA8C16,stroke-width:2px,color:#4A2C00;
+    classDef contract fill:#F5F5F5,stroke:#595959,stroke-width:1px,color:#262626;
+    classDef mod fill:#F0F5FF,stroke:#597EF7,stroke-width:2px,color:#10239E;
+    classDef store fill:#F6FFED,stroke:#52C41A,stroke-width:2px,color:#173B00;

@@ -1,0 +1,19 @@
+%%{init: {"theme":"base","themeVariables":{"primaryColor":"#E8F0FF","primaryTextColor":"#0B1F3B","primaryBorderColor":"#2F6FED","lineColor":"#2F6FED","tertiaryColor":"#FFF7E6","fontFamily":"Segoe UI, Inter, Arial"}}}%%
+sequenceDiagram
+    participant U as User
+    participant O as Orchestrator
+    participant L as ListingsAgent
+    participant P as PricingAgent
+    participant C as ComplianceAgent
+
+    U->>O: "Find 3-bed in Bellevue under $1.2M"
+    O->>L: Search listings
+    O->>P: Estimate pricing range
+    O->>C: Check compliance/disclosures
+    L-->>O: Listings + notes
+    P-->>O: Pricing guidance
+    C-->>O: Compliance warnings
+    O-->>U: Consolidated response
+
+    Note over O,L: Agents run in parallel
+    Note over O,C: Compliance notes are elevated
