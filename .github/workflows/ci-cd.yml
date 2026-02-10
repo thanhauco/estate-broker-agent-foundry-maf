@@ -1,0 +1,112 @@
+name: ci-cd
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+env:
+  DOTNET_VERSION: '10.0.x'
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      - name: Restore
+        run: dotnet restore ./RealEstateBroker.sln
+
+      - name: Build
+        run: dotnet build ./RealEstateBroker.sln -c Release --no-restore
+
+      - name: Test
+        run: dotnet test ./RealEstateBroker.sln -c Release --no-build
+
+  deploy:
+    needs: test
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Azure login (OIDC)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Set variables
+        shell: bash
+        run: |
+          echo "RG=${{ secrets.AZURE_RESOURCE_GROUP }}" >> $GITHUB_ENV
+          echo "LOCATION=${{ secrets.AZURE_LOCATION }}" >> $GITHUB_ENV
+          echo "ACR_NAME=${{ secrets.ACR_NAME }}" >> $GITHUB_ENV
+          echo "ACA_ENV=${{ secrets.CONTAINERAPPS_ENV_NAME }}" >> $GITHUB_ENV
+          echo "APP_NAME=${{ secrets.CONTAINERAPP_NAME }}" >> $GITHUB_ENV
+
+      - name: Ensure resource group
+        run: az group create -n "$RG" -l "$LOCATION"
+
+      - name: Ensure ACR
+        run: |
+          az acr show -n "$ACR_NAME" -g "$RG" 1>/dev/null 2>/dev/null || \
+          az acr create -n "$ACR_NAME" -g "$RG" -l "$LOCATION" --sku Basic
+
+      - name: Build & push image to ACR
+        run: |
+          IMAGE="$ACR_NAME.azurecr.io/realestate-broker-api:${{ github.sha }}"
+          az acr build -r "$ACR_NAME" -t "realestate-broker-api:${{ github.sha }}" -f Dockerfile .
+          echo "IMAGE=$IMAGE" >> $GITHUB_ENV
+
+      - name: Ensure Container Apps environment
+        run: |
+          az extension add --name containerapp --upgrade
+          az containerapp env show -n "$ACA_ENV" -g "$RG" 1>/dev/null 2>/dev/null || \
+          az containerapp env create -n "$ACA_ENV" -g "$RG" -l "$LOCATION"
+
+      - name: Deploy/Update Container App
+        run: |
+          az containerapp show -n "$APP_NAME" -g "$RG" 1>/dev/null 2>/dev/null && EXISTS=1 || EXISTS=0
+          if [ "$EXISTS" = "0" ]; then
+            az containerapp create \
+              -n "$APP_NAME" -g "$RG" \
+              --environment "$ACA_ENV" \
+              --image "$IMAGE" \
+              --registry-server "$ACR_NAME.azurecr.io" \
+              --ingress external \
+              --target-port 8080 \
+              --query properties.configuration.ingress.fqdn -o tsv
+          else
+            az containerapp update \
+              -n "$APP_NAME" -g "$RG" \
+              --image "$IMAGE" \
+              --query properties.configuration.ingress.fqdn -o tsv
+          fi
+
+      - name: Smoke test
+        shell: bash
+        run: |
+          FQDN=$(az containerapp show -n "$APP_NAME" -g "$RG" --query properties.configuration.ingress.fqdn -o tsv)
+          BASE_URL="https://$FQDN"
+          echo "BASE_URL=$BASE_URL" >> $GITHUB_ENV
+          echo "Testing $BASE_URL"
+          curl -fsS "$BASE_URL/health" | cat
+          curl -fsS -X POST "$BASE_URL/broker" \
+            -H "Content-Type: application/json" \
+            -d '{"query":"Find a 2-bed condo under 800k in Seattle"}' | jq .
+
+      - name: Output endpoint
+        run: |
+          echo "Deployed API base URL: $BASE_URL"

@@ -55,6 +55,23 @@ From the repository root:
 dotnet run --project src/Orchestrator/Orchestrator.csproj
 ```
 
+## Run the HTTP API (deployable)
+
+```bash
+dotnet run --project src/Api/Api.csproj
+```
+
+Endpoints:
+- `GET /health`
+- `POST /broker`
+
+Example:
+
+```bash
+curl -s http://localhost:5000/health
+curl -s -X POST http://localhost:5000/broker -H "Content-Type: application/json" -d '{"query":"Find a 2-bed condo under 800k in Seattle"}'
+```
+
 ## Verbose Run (shows orchestration steps)
 
 ```bash
@@ -79,3 +96,40 @@ dotnet run --project src/Orchestrator/Orchestrator.csproj -- -v --location Belle
 ```bash
 dotnet test
 ```
+
+## Deploy + Test in Azure (for Azure AI Foundry integration)
+
+Azure AI Foundry typically integrates with hosted endpoints/tools. This repo includes a deployable HTTP API (`src/Api`) plus a GitHub Actions pipeline that can:
+- run `dotnet test`
+- build and push a container image
+- deploy to Azure Container Apps
+- run a basic smoke test (`/health` and `/broker`)
+
+### GitHub Actions workflow
+Workflow file: `.github/workflows/ci-cd.yml`
+
+Required GitHub Secrets:
+- `AZURE_CLIENT_ID`
+- `AZURE_TENANT_ID`
+- `AZURE_SUBSCRIPTION_ID`
+- `AZURE_RESOURCE_GROUP`
+- `AZURE_LOCATION` (example: `westus2`)
+- `ACR_NAME` (globally-unique registry name, no dots)
+- `CONTAINERAPPS_ENV_NAME`
+- `CONTAINERAPP_NAME`
+
+After deploy, the workflow prints the Container App FQDN. Use it as the base URL.
+
+### Smoke test locally (against a deployed endpoint)
+
+```powershell
+./scripts/smoke-test.ps1 -BaseUrl "https://<your-fqdn>"
+```
+
+### Connect to Azure AI Foundry
+Once deployed, use the API base URL (Container App FQDN) as the endpoint your Foundry project calls.
+
+Exact UI steps can vary by Foundry project setup, but the common pattern is:
+- create/open a Foundry Project
+- add a custom tool/endpoint that calls `POST /broker`
+- run a prompt-based evaluation set that hits your deployed endpoint

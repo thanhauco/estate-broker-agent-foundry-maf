@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Contracts\Contracts.csproj" />
+    <ProjectReference Include="..\Orchestrator\Orchestrator.csproj" />
+    <ProjectReference Include="..\Agents\ListingsAgent\ListingsAgent.csproj" />
+    <ProjectReference Include="..\Agents\PricingAgent\PricingAgent.csproj" />
+    <ProjectReference Include="..\Agents\ComplianceAgent\ComplianceAgent.csproj" />
+  </ItemGroup>
+
+</Project>
